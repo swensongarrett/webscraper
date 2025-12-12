@@ -1,0 +1,13 @@
+.env
+openvpn.ovpn
+*.ovpn
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.venv
+*.log
+

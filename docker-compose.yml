@@ -1,0 +1,57 @@
+services:
+  # VPN container using gluetun
+  # Option 1: Using a VPN service provider (uncomment and configure)
+  # Option 2: Using a custom OpenVPN config file (see comments below)
+  vpn:
+    image: qmcgaw/gluetun:latest
+    container_name: webscraper-vpn
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    environment:
+      # VPN Service Provider - NordVPN (recommended, easier setup)
+      - VPN_SERVICE_PROVIDER=nordvpn
+      - OPENVPN_USER=${VPN_USER}
+      - OPENVPN_PASSWORD=${VPN_PASSWORD}
+      # Optional: Choose server location (e.g., "United States", "Netherlands")
+      # - SERVER_COUNTRIES=United States
+      # Optional: Use NordVPN DNS for better privacy
+      # - DNS_ADDRESS=103.86.96.100
+      # For other providers, see: https://github.com/qmcgaw/gluetun
+    # volumes:
+    #   # Only needed for custom OpenVPN config file
+    #   - ./openvpn.ovpn:/gluetun/openvpn.ovpn:ro
+    ports:
+      - "8888:8888/tcp"  # HTTP proxy
+      - "8388:8388/tcp"  # SOCKS5 proxy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q -t 1 http://localhost:8000/v1/openvpn/status || exit 0"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - vpn-network
+
+  # Web scraper using Playwright
+  scraper:
+    build: .
+    container_name: webscraper-app
+    depends_on:
+      vpn:
+        condition: service_healthy
+    network_mode: "service:vpn"  # Route all traffic through VPN container
+    environment:
+      # Proxy settings are not needed when using network_mode: service:vpn
+      # All traffic automatically routes through the VPN
+    volumes:
+      - .:/app
+    # Run in headless mode (no GUI in container)
+    command: ["python", "scraper.py"]
+
+networks:
+  vpn-network:
+    driver: bridge
+
